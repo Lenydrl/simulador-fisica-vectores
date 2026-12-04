@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Física y Vectores</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; background: #f4f6f8; color: #1c2733; line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; border-bottom: 2px solid #2b6cb0; padding-bottom: 4px; color: #2b6cb0; }
+  p.sub { color: #556; margin-top: 0; }
+  .card { background: #fff; border: 1px solid #dde3e8; border-radius: 10px; padding: 16px; margin-top: 12px; }
+  label { display: block; margin: 8px 0 2px; font-weight: 600; font-size: 0.9rem; }
+  input, select { width: 100%; padding: 8px; border: 1px solid #c4ccd4; border-radius: 6px; font-size: 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  button { background: #2b6cb0; color: #fff; border: none; border-radius: 6px; padding: 10px 16px; font-size: 1rem; cursor: pointer; margin-top: 12px; margin-right: 8px; }
+  button.sec { background: #e2e8f0; color: #1c2733; }
+  canvas { width: 100%; background: #eaf2f8; border: 1px solid #c4ccd4; border-radius: 8px; margin-top: 12px; }
+  .result { background: #ebf8ff; border: 1px solid #bee3f8; border-radius: 8px; padding: 12px; margin-top: 12px; }
+  .result b { color: #2b6cb0; }
+  .formula { font-family: "Courier New", monospace; background: #f0f0f0; padding: 2px 6px; border-radius: 4px; font-size: 0.9rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95rem; }
+  th, td { border: 1px solid #dde3e8; padding: 6px 8px; text-align: left; }
+  th { background: #edf2f7; }
+  .vec-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
+  .warn { color: #9c4221; background: #feebc8; border-radius: 6px; padding: 8px 10px; margin-top: 10px; }
+  .ok { color: #276749; }
+</style>
+</head>
+<body>
+<h1>Simulador de Física y Vectores</h1>
+<p class="sub">Tiro parabólico, suma de vectores y conversor de unidades físicas. Todo en este archivo, sin internet.</p>
+
+<h2>1. Tiro parabólico</h2>
+<div class="card">
+  <div class="grid">
+    <div>
+      <label for="v0">Velocidad inicial v₀ (m/s)</label>
+      <input id="v0" type="number" value="20" min="0" step="0.1">
+    </div>
+    <div>
+      <label for="angulo">Ángulo (°)</label>
+      <input id="angulo" type="number" value="45" step="1">
+    </div>
+    <div>
+      <label for="y0">Altura inicial y₀ (m)</label>
+      <input id="y0" type="number" value="0" min="0" step="0.1">
+    </div>
+    <div>
+      <label for="gravedad">Gravedad</label>
+      <select id="gravedad">
+        <option value="9.81">Tierra — 9.81 m/s²</option>
+        <option value="1.62">Luna — 1.62 m/s²</option>
+        <option value="3.71">Marte — 3.71 m/s²</option>
+        <option value="custom">Personalizada…</option>
+      </select>
+    </div>
+    <div id="gcustom-wrap" style="display:none">
+      <label for="gcustom">Gravedad personalizada (m/s²)</label>
+      <input id="gcustom" type="number" value="9.81" min="0" step="0.01">
+    </div>
+  </div>
+  <button id="btn-lanzar">Lanzar</button>
+  <button id="btn-reiniciar" class="sec">Reiniciar</button>
+  <canvas id="canvas-tiro" width="860" height="380"></canvas>
+  <div id="res-tiro" class="result" style="display:none"></div>
+</div>
+
+<h2>2. Suma de vectores en 2D</h2>
+<div class="card">
+  <p>Agrega vectores por magnitud y ángulo. Se dibujan en el plano cartesiano y se calcula la resultante.</p>
+  <div id="vec-list"></div>
+  <button id="btn-add-vec" class="sec">+ Agregar vector</button>
+  <button id="btn-calc-vec">Calcular resultante</button>
+  <canvas id="canvas-vec" width="860" height="380"></canvas>
+  <div id="res-vec" class="result" style="display:none"></div>
+</div>
+
+<h2>3. Conversor de unidades físicas</h2>
+<div class="card">
+  <div class="grid">
+    <div>
+      <label for="conv-cat">Magnitud</label>
+      <select id="conv-cat">
+        <option value="longitud">Longitud</option>
+        <option value="masa">Masa</option>
+        <option value="velocidad">Velocidad</option>
+        <option value="fuerza">Fuerza</option>
+        <option value="energia">Energía</option>
+        <option value="presion">Presión</option>
+      </select>
+    </div>
+    <div>
+      <label for="conv-val">Valor</label>
+      <input id="conv-val" type="number" value="1" step="any">
+    </div>
+    <div>
+      <label for="conv-from">De</label>
+      <select id="conv-from"></select>
+    </div>
+    <div>
+      <label for="conv-to">A</label>
+      <select id="conv-to"></select>
+    </div>
+  </div>
+  <div id="res-conv" class="result" style="margin-top:12px"></div>
+</div>
+
+<script>
+"use strict";
+/* ================= Lógica pura (probable con node) ================= */
+
+function deg2rad(deg) { return deg * Math.PI / 180; }
+
+/* Normaliza un ángulo a [0, 360). Acepta negativos y mayores de 360. */
+function normalizarAngulo(deg) {
+  var a = deg % 360;
+  if (a < 0) a += 360;
+  if (a === 360) a = 0;
+  return a;
+}
+
+/* Seno/coseno con limpieza de residuos de punto flotante:
+   cos(90°) en JS da 6.12e-17, no 0. Todo valor menor que 1e-10 se trata como 0. */
+function sinLimpio(deg) {
+  var s = Math.sin(deg2rad(deg));
+  return Math.abs(s) < 1e-10 ? 0 : s;
+}
+function cosLimpio(deg) {
+  var c = Math.cos(deg2rad(deg));
+  return Math.abs(c) < 1e-10 ? 0 : c;
+}
+
+/*
+ * Tiro parabólico.
+ * Devuelve { vx, vy, R, Hmax, t, rectilineo }.
+ * - v0 en m/s, angulo en grados (se normaliza), y0 en m, g en m/s^2.
+ * - Con g = 0 el proyectil va en línea recta (rectilineo = true) y no hay
+ *   alcance ni tiempo de vuelo definidos: R y t quedan en null.
+ * - Con ángulo 90° el alcance es exactamente 0 (sin residuos).
+ */
+function calcularTiro(v0, anguloDeg, y0, g) {
+  var ang = normalizarAngulo(anguloDeg);
+  var vx = v0 * cosLimpio(ang);
+  var vy = v0 * sinLimpio(ang);
+  var res = { vx: vx, vy: vy, R: null, Hmax: null, t: null, rectilineo: false, angulo: ang };
+  if (g === 0) {
+    res.rectilineo = true;
+    res.Hmax = (vy > 0) ? Infinity : y0;
+    return res;
+  }
+  if (vy <= 0 && y0 === 0) {
+    res.R = 0;
+    res.Hmax = 0;
+    res.t = 0;
+    return res;
+  }
+  res.t = (vy + Math.sqrt(vy * vy + 2 * g * y0)) / g;
+  res.R = vx * res.t;
+  if (Math.abs(res.R) < 1e-10) res.R = 0;
+  res.Hmax = y0 + (vy * vy) / (2 * g);
+  return res;
+}
+
+/* Posición del proyectil en el instante t (para la animación). */
+function posicionTiro(v0, anguloDeg, y0, g, t) {
+  var ang = normalizarAngulo(anguloDeg);
+  return {
+    x: v0 * cosLimpio(ang) * t,
+    y: y0 + v0 * sinLimpio(ang) * t - 0.5 * g * t * t
+  };
+}
+
+/*
+ * Suma de vectores en 2D.
+ * vectores: [{ mag, ang }] con ángulo en grados.
+ * Devuelve { rx, ry, mag, ang } donde ang está en [0, 360).
+ */
+function sumarVectores(vectores) {
+  var rx = 0, ry = 0;
+  for (var i = 0; i < vectores.length; i++) {
+    var v = vectores[i];
+    rx += v.mag * cosLimpio(v.ang);
+    ry += v.mag * sinLimpio(v.ang);
+  }
+  if (Math.abs(rx) < 1e-10) rx = 0;
+  if (Math.abs(ry) < 1e-10) ry = 0;
+  var mag = Math.sqrt(rx * rx + ry * ry);
+  var ang = 0;
+  if (mag > 1e-12) {
+    ang = normalizarAngulo(Math.atan2(ry, rx) * 180 / Math.PI);
+  }
+  return { rx: rx, ry: ry, mag: mag, ang: ang };
+}
+
+/* ================= Conversor de unidades ================= */
+/* Factores respecto a la unidad base de cada magnitud. */
+var UNIDADES = {
+  longitud:   { base: "m",   unidades: { "m": 1, "km": 1000, "cm": 0.01, "mm": 0.001, "mi": 1609.344, "ft": 0.3048, "in": 0.0254 } },
+  masa:       { base: "kg",  unidades: { "kg": 1, "g": 0.001, "lb": 0.45359237, "oz": 0.028349523125, "t": 1000 } },
+  velocidad:  { base: "m/s", unidades: { "m/s": 1, "km/h": 1 / 3.6, "mph": 0.44704, "ft/s": 0.3048 } },
+  fuerza:     { base: "N",   unidades: { "N": 1, "kN": 1000, "lbf": 4.4482216152605, "dyn": 0.00001 } },
+  energia:    { base: "J",   unidades: { "J": 1, "kJ": 1000, "cal": 4.184, "kcal": 4184, "Wh": 3600, "kWh": 3600000 } },
+  presion:    { base: "Pa",  unidades: { "Pa": 1, "kPa": 1000, "bar": 100000, "atm": 101325, "psi": 6894.757293168, "mmHg": 133.322387415 } }
+};
+
+function convertirUnidades(valor, categoria, desde, hacia) {
+  var cat = UNIDADES[categoria];
+  if (!cat) throw new Error("Categoría desconocida: " + categoria);
+  var fDesde = cat.unidades[desde];
+  var fHacia = cat.unidades[hacia];
+  if (fDesde === undefined) throw new Error("Unidad desconocida: " + desde);
+  if (fHacia === undefined) throw new Error("Unidad desconocida: " + hacia);
+  return valor * fDesde / fHacia;
+}
+
+function fmt(n, dec) {
+  if (dec === undefined) dec = 2;
+  if (n === null || n === undefined || !isFinite(n)) return "—";
+  if (Object.is(n, -0)) n = 0;
+  return n.toFixed(dec);
+}
+
+/* ================= Interfaz (solo en navegador) ================= */
+if (typeof document !== "undefined") {
+
+  /* ---------- 1. Tiro parabólico ---------- */
+  var tiroAnim = null;
+
+  function getGravedad() {
+    var sel = document.getElementById("gravedad");
+    if (sel.value === "custom") {
+      var g = parseFloat(document.getElementById("gcustom").value);
+      return isNaN(g) || g < 0 ? 0 : g;
+    }
+    return parseFloat(sel.value);
+  }
+
+  function dibujarTiro(v0, ang, y0, g, tMax) {
+    var cv = document.getElementById("canvas-tiro");
+    var ctx = cv.getContext("2d");
+    var W = cv.width, H = cv.height, pad = 30;
+    ctx.clearRect(0, 0, W, H);
+    // Ejes
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad, H - pad); ctx.lineTo(W - 10, H - pad); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad, 10); ctx.lineTo(pad, H - pad); ctx.stroke();
+    ctx.fillStyle = "#334155"; ctx.font = "12px sans-serif";
+    ctx.fillText("x (m)", W - 45, H - pad + 18);
+    ctx.fillText("y (m)", 6, 20);
+    var res = calcularTiro(v0, ang, y0, g);
+    var xMax = 10, yMax = 10;
+    if (res.rectilineo) {
+      var pFin = posicionTiro(v0, ang, y0, g, tMax);
+      xMax = Math.max(10, Math.abs(pFin.x));
+      yMax = Math.max(10, Math.abs(pFin.y), y0);
+    } else if (res.R !== null) {
+      xMax = Math.max(10, res.R);
+      yMax = Math.max(10, res.Hmax, y0);
+    }
+    var sx = (W - pad - 20) / xMax;
+    var sy = (H - pad - 20) / yMax;
+    var s = Math.min(sx, sy);
+    function px(x) { return pad + x * s; }
+    function py(y) { return (H - pad) - y * s; }
+    // Suelo
+    ctx.strokeStyle = "#2b6cb0"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(pad, H - pad); ctx.lineTo(W - 10, H - pad); ctx.stroke();
+    return { ctx: ctx, px: px, py: py, res: res };
+  }
+
+  function mostrarResTiro(v0, ang, y0, g) {
+    var res = calcularTiro(v0, ang, y0, g);
+    var div = document.getElementById("res-tiro");
+    var vx = fmt(res.vx), vy = fmt(res.vy);
+    var html = "<b>Componentes:</b> v<sub>x</sub> = v₀·cos θ = " + vx + " m/s &nbsp;·&nbsp; v<sub>y</sub> = v₀·sen θ = " + vy + " m/s<br>";
+    html += "<span class='formula'>R = v₀²·sen(2θ)/g</span> <span class='formula'>H<sub>máx</sub> = y₀ + (v₀·sen θ)²/(2g)</span> <span class='formula'>t = (v<sub>y</sub> + √(v<sub>y</sub>² + 2gy₀))/g</span><br>";
+    if (res.rectilineo) {
+      html += "<b>Movimiento rectilíneo:</b> con g = 0 no hay caída, el proyectil va en línea recta y sale del lienzo. No hay alcance ni tiempo de vuelo definidos.";
+    } else {
+      html += "<b>Alcance R:</b> " + fmt(res.R) + " m &nbsp;·&nbsp; <b>Altura máxima H<sub>máx</sub>:</b> " + fmt(res.Hmax) + " m &nbsp;·&nbsp; <b>Tiempo de vuelo t:</b> " + fmt(res.t) + " s";
+    }
+    div.innerHTML = html;
+    div.style.display = "block";
+  }
+
+  document.getElementById("gravedad").addEventListener("change", function (e) {
+    document.getElementById("gcustom-wrap").style.display = e.target.value === "custom" ? "block" : "none";
+  });
+
+  document.getElementById("btn-lanzar").addEventListener("click", function () {
+    if (tiroAnim) cancelAnimationFrame(tiroAnim);
+    var v0 = parseFloat(document.getElementById("v0").value) || 0;
+    var ang = parseFloat(document.getElementById("angulo").value) || 0;
+    var y0 = parseFloat(document.getElementById("y0").value) || 0;
+    var g = getGravedad();
+    mostrarResTiro(v0, ang, y0, g);
+    var t = 0, last = null;
+    var tMax = 30;
+    function paso(ts) {
+      if (last === null) last = ts;
+      var dt = Math.min(0.05, (ts - last) / 1000);
+      last = ts;
+      t += dt;
+      var d = dibujarTiro(v0, ang, y0, g, t);
+      var p = posicionTiro(v0, ang, y0, g, t);
+      // Trayectoria hasta t
+      d.ctx.strokeStyle = "#2b6cb0"; d.ctx.lineWidth = 2;
+      d.ctx.beginPath();
+      var steps = 100;
+      for (var i = 0; i <= steps; i++) {
+        var tt = t * i / steps;
+        var pp = posicionTiro(v0, ang, y0, g, tt);
+        if (pp.y < 0 && g !== 0) break;
+        if (i === 0) d.ctx.moveTo(d.px(pp.x), d.py(Math.max(0, pp.y)));
+        else d.ctx.lineTo(d.px(pp.x), d.py(Math.max(0, pp.y)));
+      }
+      d.ctx.stroke();
+      // Proyectil
+      d.ctx.fillStyle = "#e53e3e";
+      d.ctx.beginPath(); d.ctx.arc(d.px(p.x), d.py(Math.max(0, p.y)), 6, 0, Math.PI * 2); d.ctx.fill();
+      var fuera = d.px(p.x) > d.ctx.canvas.width - 5 || d.py(p.y) < 5 || d.px(p.x) < 0;
+      var cayo = (g !== 0 && p.y < 0 && t > 0.01);
+      if (fuera || cayo || t > tMax) { tiroAnim = null; return; }
+      tiroAnim = requestAnimationFrame(paso);
+    }
+    tiroAnim = requestAnimationFrame(paso);
+  });
+
+  document.getElementById("btn-reiniciar").addEventListener("click", function () {
+    if (tiroAnim) cancelAnimationFrame(tiroAnim);
+    tiroAnim = null;
+    var cv = document.getElementById("canvas-tiro");
+    cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+    document.getElementById("res-tiro").style.display = "none";
+  });
+
+  /* ---------- 2. Suma de vectores ---------- */
+  var vecColors = ["#2b6cb0", "#dd6b20", "#38a169", "#805ad5", "#d53f8c", "#319795"];
+
+  function leerVectores() {
+    var rows = document.querySelectorAll(".vec-row");
+    var out = [];
+    rows.forEach(function (row) {
+      var mag = parseFloat(row.querySelector(".vec-mag").value);
+      var ang = parseFloat(row.querySelector(".vec-ang").value);
+      if (!isNaN(mag) && !isNaN(ang)) out.push({ mag: mag, ang: ang });
+    });
+    return out;
+  }
+
+  function agregarFilaVec(mag, ang) {
+    var list = document.getElementById("vec-list");
+    var div = document.createElement("div");
+    div.className = "vec-row";
+    div.innerHTML = '<div><label>Magnitud</label><input type="number" class="vec-mag" step="any" value="' + (mag === undefined ? "" : mag) + '"></div>' +
+      '<div><label>Ángulo (°)</label><input type="number" class="vec-ang" step="any" value="' + (ang === undefined ? "" : ang) + '"></div>' +
+      '<button type="button" class="sec vec-del">✕</button>';
+    div.querySelector(".vec-del").addEventListener("click", function () { div.remove(); });
+    list.appendChild(div);
+  }
+
+  function dibujarVectores(vectores, res) {
+    var cv = document.getElementById("canvas-vec");
+    var ctx = cv.getContext("2d");
+    var W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    var cx = W / 2, cy = H / 2;
+    var maxMag = 10;
+    vectores.forEach(function (v) { if (v.mag > maxMag) maxMag = v.mag; });
+    if (res.mag > maxMag) maxMag = res.mag;
+    var s = (Math.min(W, H) / 2 - 30) / maxMag;
+    // Ejes
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(10, cy); ctx.lineTo(W - 10, cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, H - 10); ctx.stroke();
+    ctx.fillStyle = "#334155"; ctx.font = "12px sans-serif";
+    ctx.fillText("x", W - 18, cy - 6);
+    ctx.fillText("y", cx + 6, 18);
+    function flecha(x1, y1, x2, y2, color, ancho) {
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = ancho;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      var a = Math.atan2(y2 - y1, x2 - x1);
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - 10 * Math.cos(a - 0.4), y2 - 10 * Math.sin(a - 0.4));
+      ctx.lineTo(x2 - 10 * Math.cos(a + 0.4), y2 - 10 * Math.sin(a + 0.4));
+      ctx.closePath(); ctx.fill();
+    }
+    vectores.forEach(function (v, i) {
+      var x = v.mag * cosLimpio(v.ang);
+      var y = v.mag * sinLimpio(v.ang);
+      flecha(cx, cy, cx + x * s, cy - y * s, vecColors[i % vecColors.length], 2);
+    });
+    if (res.mag > 1e-12) {
+      flecha(cx, cy, cx + res.rx * s, cy - res.ry * s, "#e53e3e", 3.5);
+    }
+  }
+
+  document.getElementById("btn-add-vec").addEventListener("click", function () { agregarFilaVec(); });
+  agregarFilaVec(10, 0);
+  agregarFilaVec(10, 180);
+
+  document.getElementById("btn-calc-vec").addEventListener("click", function () {
+    var vectores = leerVectores();
+    if (vectores.length === 0) return;
+    var res = sumarVectores(vectores);
+    dibujarVectores(vectores, res);
+    var div = document.getElementById("res-vec");
+    var filas = vectores.map(function (v, i) {
+      return "<tr><td>V" + (i + 1) + "</td><td>" + v.mag + "</td><td>" + v.ang + "°</td><td>" + fmt(v.mag * cosLimpio(v.ang)) + "</td><td>" + fmt(v.mag * sinLimpio(v.ang)) + "</td></tr>";
+    }).join("");
+    div.innerHTML = "<table><tr><th>Vector</th><th>Magnitud</th><th>Ángulo</th><th>Comp. x</th><th>Comp. y</th></tr>" + filas + "</table>" +
+      "<p><b>Resultante:</b> R<sub>x</sub> = " + fmt(res.rx) + ", R<sub>y</sub> = " + fmt(res.ry) +
+      " &nbsp;·&nbsp; <b>|R| = " + fmt(res.mag) + "</b> &nbsp;·&nbsp; <b>ángulo θ = " + fmt(res.ang) + "°</b></p>" +
+      "<p><span class='formula'>R<sub>x</sub> = Σ v·cos θ</span> <span class='formula'>R<sub>y</sub> = Σ v·sen θ</span> <span class='formula'>|R| = √(R<sub>x</sub>² + R<sub>y</sub>²)</span> <span class='formula'>θ = atan2(R<sub>y</sub>, R<sub>x</sub>)</span></p>";
+    div.style.display = "block";
+  });
+
+  /* ---------- 3. Conversor de unidades ---------- */
+  var convCat = document.getElementById("conv-cat");
+  var convFrom = document.getElementById("conv-from");
+  var convTo = document.getElementById("conv-to");
+
+  function llenarUnidades() {
+    var cat = convCat.value;
+    var units = Object.keys(UNIDADES[cat].unidades);
+    convFrom.innerHTML = "";
+    convTo.innerHTML = "";
+    units.forEach(function (u) {
+      var o1 = document.createElement("option"); o1.value = u; o1.textContent = u; convFrom.appendChild(o1);
+      var o2 = document.createElement("option"); o2.value = u; o2.textContent = u; convTo.appendChild(o2);
+    });
+    if (units.length > 1) convTo.selectedIndex = 1;
+    actualizarConversion();
+  }
+
+  function actualizarConversion() {
+    var val = parseFloat(document.getElementById("conv-val").value);
+    var div = document.getElementById("res-conv");
+    if (isNaN(val)) { div.innerHTML = "Escribe un número válido."; return; }
+    var r = convertirUnidades(val, convCat.value, convFrom.value, convTo.value);
+    div.innerHTML = "<b>" + val + " " + convFrom.value + " = " + fmt(r, 6) + " " + convTo.value + "</b>";
+  }
+
+  convCat.addEventListener("change", llenarUnidades);
+  convFrom.addEventListener("change", actualizarConversion);
+  convTo.addEventListener("change", actualizarConversion);
+  document.getElementById("conv-val").addEventListener("input", actualizarConversion);
+  llenarUnidades();
+}
+</script>
+</body>
+</html>
